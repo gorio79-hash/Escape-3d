@@ -48,6 +48,41 @@ td.azioni { white-space:nowrap; text-align:right; }
 .skillText { font-size:13px; font-style:italic; color:#B0A080; line-height:1.65; margin:0; }
 textarea { width:100%; height:180px; margin-top:10px; background:#080503; color:#B0A080; border:1px solid rgba(196,138,40,.3); font-size:12px; display:none; }
 .credits { text-align:center; font-size:11px; opacity:.5; margin-top:30px; line-height:1.6; }
+/* ── versione stampabile / PDF ── */
+#stampa { display:none; }
+@page { size:A4; margin:13mm 12mm; }
+@media print {
+  html, body { background:#fff !important; color:#2a2118 !important; }
+  .contenitore { display:none !important; }
+  #stampa { display:block; font-family:Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif; color:#2a2118; }
+  * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
+.st-pagina { break-after:page; page-break-after:always; }
+.st-pagina:last-child { break-after:auto; page-break-after:auto; }
+.st-testata { background:#3b2613; color:#F2DDAA; border-radius:10px; padding:14px 18px 13px; margin-bottom:12px; }
+.st-sopra { font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:#d9b56a; margin-bottom:4px; }
+.st-titolo { font-size:21px; font-weight:bold; margin:0 0 3px; color:#FFF1CF; }
+.st-sotto { font-size:10.5px; color:#e8d3a3; }
+.st-kpi { display:flex; gap:8px; margin:0 0 12px; }
+.st-kpi div { flex:1; border:1px solid #e2d3b4; background:#fbf7ee; border-radius:8px; padding:7px 8px; text-align:center; }
+.st-kpi b { display:block; font-size:17px; color:#3b2613; }
+.st-kpi span { font-size:9px; letter-spacing:.08em; text-transform:uppercase; color:#8a6d3b; }
+.st-sez { font-size:10.5px; font-weight:bold; letter-spacing:.12em; text-transform:uppercase; color:#b3702a; border-bottom:1px solid #e2cfa8; padding-bottom:3px; margin:11px 0 6px; }
+.st-nota { font-size:9.5px; color:#7d6c55; font-style:italic; margin:3px 0 0; }
+.st-tab { width:100%; border-collapse:collapse; font-size:10.5px; }
+.st-tab th { text-align:left; font-size:8.5px; letter-spacing:.1em; text-transform:uppercase; color:#8a6d3b; font-weight:normal; padding:3px 4px; border-bottom:1px solid #e2cfa8; }
+.st-tab td { padding:4px; border-bottom:1px solid #f0e6d2; vertical-align:middle; }
+.st-barra { display:flex; align-items:center; gap:6px; }
+.st-barra i { display:block; height:9px; border-radius:3px; }
+.st-barra em { font-style:normal; font-size:9.5px; color:#5a4a36; white-space:nowrap; }
+.st-card { border:1px solid #e2d3b4; border-left:4px solid #b3702a; background:#fdfaf3; border-radius:7px; padding:5px 10px; margin-bottom:5px; break-inside:avoid; page-break-inside:avoid; }
+.st-card h4 { margin:0 0 2px; font-size:11.5px; color:#3b2613; }
+.st-card p { margin:0; font-size:10.5px; line-height:1.45; color:#3a3024; }
+.st-msg { font-size:10.5px; margin:0 0 3px; padding-left:44px; text-indent:-44px; }
+.st-msg span { display:inline-block; width:40px; text-indent:0; color:#8a6d3b; font-size:9.5px; }
+.st-piede { margin-top:8px; font-size:8.5px; color:#9a8a70; text-align:center; }
+.st-legenda { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:9px; color:#5a4a36; margin-top:3px; }
+.st-legenda b { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
 </style>
 </head>
 <body>
@@ -67,7 +102,9 @@ textarea { width:100%; height:180px; margin-top:10px; background:#080503; color:
       <div class="barra">
         <div class="nota">Partite completate oppure durate almeno 30 minuti, dalla più recente.</div>
         <div>
+          <select id="filtroGiorno" onchange="mostraTabella()" style="font-family:inherit;font-size:13px;padding:5px 6px;background:#1A0E04;color:var(--cream);border:1px solid var(--gold);border-radius:3px"><option value="">Tutti i giorni</option></select>
           <button class="piccolo" onclick="caricaPartite()">↻ Aggiorna</button>
+          <button class="piccolo" id="btnPdf" onclick="pdfElenco()" disabled>📄 PDF</button>
           <button class="piccolo" id="btnTutti" onclick="scaricaTutti()" disabled>💾 Scarica tutti</button>
           <button class="piccolo" id="btnCopiaTutti" onclick="copiaTutti()" disabled>📋 Copia tutti</button>
         </div>
@@ -82,6 +119,8 @@ textarea { width:100%; height:180px; margin-top:10px; background:#080503; color:
 
   <div class="credits">Un progetto di Dott. Magri Gregorio — Psicologo/Psicoterapeuta<br>Cooperativa/Istituto Minotauro, Milano — © 2026 Tutti i diritti riservati</div>
 </div>
+
+<div id="stampa"></div>
 
 <script>
 /* ── PAROLA D'ACCESSO DEI CONDUTTORI ─────────────────────────
@@ -339,19 +378,34 @@ async function caricaPartite() {
     .sort((a, b) => a.inizio - b.inizio);
   partite.forEach((p, i) => p.numero = i + 1);   // numerazione stabile: la più vecchia è la n. 1
   partite.reverse();
-  document.getElementById("btnTutti").disabled = !partite.length;
-  document.getElementById("btnCopiaTutti").disabled = !partite.length;
-  if (!partite.length) { stato.textContent = "Nessuna partita da mostrare."; document.getElementById("tabella").innerHTML = ""; return; }
-  stato.textContent = partite.length === 1 ? "1 partita." : partite.length + " partite.";
+  const giorni = [...new Set(partite.map(p => dataOra(p.inizio).split(" ")[0]))];
+  const sel = document.getElementById("filtroGiorno"), scelto = sel.value;
+  sel.innerHTML = '<option value="">Tutti i giorni</option>' + giorni.map(g => `<option${g === scelto ? " selected" : ""}>${g}</option>`).join("");
+  mostraTabella();
+}
+function filtrate() {
+  const g = document.getElementById("filtroGiorno").value;
+  return partite.filter(p => !g || dataOra(p.inizio).startsWith(g + " "));
+}
+function mostraTabella() {
+  const stato = document.getElementById("statoElenco");
+  const lista = filtrate();
+  ["btnTutti", "btnCopiaTutti", "btnPdf"].forEach(id => document.getElementById(id).disabled = !lista.length);
+  if (!lista.length) { stato.textContent = "Nessuna partita da mostrare."; document.getElementById("tabella").innerHTML = ""; return; }
+  stato.textContent = lista.length === 1 ? "1 partita." : lista.length + " partite.";
   document.getElementById("tabella").innerHTML = `
     <table>
       <tr><th>N.</th><th>Data</th><th>Durata</th><th>Completata</th><th></th></tr>
-      ${partite.map((p, i) => `<tr>
+      ${lista.map(p => { const i = partite.indexOf(p); return `<tr>
         <td>${p.numero}</td><td>${dataOra(p.inizio)}</td><td>${formatTempo(p.durata)}</td>
         <td class="${p.completata ? "si" : "no"}">${p.completata ? "sì" : "no — fino alla sala " + ultimaSala(p)}</td>
-        <td class="azioni"><button class="piccolo" onclick="vedi(${i})">Vedi</button> <button class="piccolo" onclick="scaricaUno(${i})">💾</button></td>
-      </tr>`).join("")}
+        <td class="azioni"><button class="piccolo" onclick="vedi(${i})">Vedi</button> <button class="piccolo" onclick="scaricaUno(${i})">💾</button> <button class="piccolo" onclick="stampaPdf([partite[${i}]])">📄</button></td>
+      </tr>`; }).join("")}
     </table>`;
+}
+function pdfElenco() {
+  const g = document.getElementById("filtroGiorno").value;
+  stampaPdf(filtrate(), g ? "Resoconti del " + g : "Tutti i resoconti");
 }
 function ultimaSala(p) {
   // sala raggiunta = quella dopo l'ultima porta aperta
@@ -394,7 +448,7 @@ function vedi(i) {
           ${appunti.length ? appunti.map(m => `<div class="reportRiga"><span class="eValore">${escapeHtml(m.testo)}</span></div>`).join("") : '<p class="skillText">Nessun appunto scritto.</p>'}
         </div>
       </div>
-      <div style="text-align:center"><button onclick="scaricaUno(${i})">💾 Scarica questo resoconto</button></div>
+      <div style="text-align:center"><button onclick="scaricaUno(${i})">💾 Scarica questo resoconto</button> <button onclick="stampaPdf([partite[${i}]])">📄 PDF</button></div>
     </div>`;
   document.getElementById("vista").scrollIntoView({ behavior: "smooth" });
 }
@@ -418,9 +472,130 @@ function copia(testo) {
   else manuale();
 }
 function scaricaUno(i) { const p = partite[i]; scarica("Castello-partita-" + p.numero + ".txt", testoDi(p)); }
-function testoTutti() { return partite.map(testoDi).join("\n\n════════════════════════════════════════\n\n"); }
+function testoTutti() { return filtrate().map(testoDi).join("\n\n════════════════════════════════════════\n\n"); }
 function scaricaTutti() { scarica("Castello-resoconti-" + new Date().toISOString().slice(0, 10) + ".txt", testoTutti()); }
 function copiaTutti() { copia(testoTutti()); }
+
+/* ══════════════════════════════════════════
+   VERSIONE PDF DEI RESOCONTI (grafica e grafici)
+   Si genera dalla stampa del browser: su iPad «Stampa» → «Salva su File» (PDF).
+   ══════════════════════════════════════════ */
+const ST_SALE = ["stanza0", "stanza1", "stanza2", "stanza3", "stanza4"];
+const ST_NOMI = { stanza0: "Atrio (tutorial)", stanza1: "Biblioteca", stanza2: "Sala dei quadri", stanza3: "Sala di proiezione", stanza4: "Stanza del tesoro" };
+const ST_COLORI = { stanza0: "#9b927f", stanza1: "#7a4a24", stanza2: "#a8662e", stanza3: "#c99a3c", stanza4: "#5d7a63" };
+const min = s => Math.round(s / 60);
+
+function stLineaDelTempo(p) {
+  const t = (p.riga.risposte || {}).tempi || {};
+  const t0 = p.inizio, totale = Math.max(60, (p.fine - t0) / 1000);
+  const W = 690, H = 74, X0 = 8, LW = W - 16, Y = 30, BH = 16;
+  const x = s => X0 + Math.max(0, Math.min(1, s / totale)) * LW;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 ${W} ${H}">`;
+  svg += `<rect x="${X0}" y="${Y}" width="${LW}" height="${BH}" rx="4" fill="#efe6d4"/>`;
+  ST_SALE.forEach(id => {
+    const r = t[id]; if (!r || !r.inizio) return;
+    const a = (r.inizio - t0) / 1000, b = ((r.fine || p.fine) - t0) / 1000;
+    const xa = x(a), xb = Math.max(xa + 2, x(b));
+    svg += `<rect x="${xa.toFixed(1)}" y="${Y}" width="${(xb - xa).toFixed(1)}" height="${BH}" fill="${ST_COLORI[id]}"/>`;
+    if (xb - xa > 34) svg += `<text x="${((xa + xb) / 2).toFixed(1)}" y="${Y + 11.5}" font-size="9" fill="#fff" text-anchor="middle" font-family="Georgia,serif">${min(b - a)}′</text>`;
+  });
+  // messaggi del taccuino: puntini sopra la barra
+  (p.riga.messaggi || []).forEach(m => {
+    if (!m.quando) return;
+    const xm = x((m.quando - t0) / 1000);
+    svg += `<line x1="${xm.toFixed(1)}" y1="${Y - 9}" x2="${xm.toFixed(1)}" y2="${Y - 1}" stroke="#b3702a" stroke-width="1"/><circle cx="${xm.toFixed(1)}" cy="${Y - 11}" r="3" fill="#b3702a"/>`;
+  });
+  // tacche ogni 10 minuti
+  for (let m = 0; m * 60 <= totale; m += 10) {
+    const xt = x(m * 60);
+    svg += `<line x1="${xt.toFixed(1)}" y1="${Y + BH}" x2="${xt.toFixed(1)}" y2="${Y + BH + 4}" stroke="#8a6d3b"/><text x="${xt.toFixed(1)}" y="${Y + BH + 14}" font-size="8.5" fill="#8a6d3b" text-anchor="middle" font-family="Georgia,serif">${m}′</text>`;
+  }
+  svg += `<text x="${X0}" y="10" font-size="8.5" fill="#8a6d3b" font-family="Georgia,serif">● messaggio scritto nel taccuino</text></svg>`;
+  const legenda = ST_SALE.filter(id => t[id] && t[id].inizio).map(id => `<span><b style="background:${ST_COLORI[id]}"></b>${ST_NOMI[id]}</span>`).join("");
+  return svg + `<div class="st-legenda">${legenda}</div>`;
+}
+
+function stBarra(valore, massimo, colore, etichetta) {
+  const w = massimo > 0 ? Math.max(valore > 0 ? 3 : 0, Math.round(110 * valore / massimo)) : 0;
+  return `<div class="st-barra"><i style="width:${w}px;background:${colore}"></i><em>${etichetta}</em></div>`;
+}
+
+function stPagina(p) {
+  prepara(p);
+  const d = datiPercorso();
+  const modo = modoRisoluzione || "breve";
+  const obs = osservazioni(d, modo);
+  if (!p.completata) obs.pop();
+  const t = (p.riga.risposte || {}).tempi || {};
+  const durate = ST_SALE.map(id => (t[id] && t[id].inizio) ? Math.round(((t[id].fine || p.fine) - t[id].inizio) / 1000) : 0);
+  const maxDur = Math.max(...durate, 1);
+  const maxErr = Math.max(...d.sale.map(s => s.errori), 1);
+  const superate = [1, 2, 3, 4].filter(n => (p.riga.serrature_sbloccate || []).includes("stanza" + n)).length;
+  const appunti = [...(p.riga.messaggi || [])].sort((a, b) => (a.quando || 0) - (b.quando || 0));
+  const righe = ST_SALE.map((id, k) => {
+    const s = d.sale.find(x => x.id === id);
+    const raggiunta = t[id] && t[id].inizio;
+    if (!raggiunta) return `<tr><td>${ST_NOMI[id]}</td><td colspan="3" style="color:#a39377;font-style:italic">non raggiunta</td></tr>`;
+    return `<tr><td>${ST_NOMI[id]}</td>
+      <td>${stBarra(durate[k], maxDur, ST_COLORI[id], formatTempo(durate[k]))}</td>
+      <td>${s ? stBarra(s.errori, maxErr, "#b8553a", String(s.errori)) : '<em style="font-size:9.5px;color:#a39377">—</em>'}</td>
+      <td>${s ? stBarra(s.indizi, s.totale, "#5d7a63", s.indizi + " su " + s.totale) : (d.tutorial ? '<em style="font-size:9.5px;color:#5a4a36">spiegazioni: ' + (d.tutorial.spiegati.join(", ") || "nessuna") + '</em>' : "")}</td></tr>`;
+  }).join("");
+  return `<div class="st-pagina">
+    <div class="st-testata">
+      <div class="st-sopra">Il Castello di Roccabruna · resoconto per chi conduce</div>
+      <div class="st-titolo">Partita n. ${p.numero}</div>
+      <div class="st-sotto">Iniziata il ${dataOra(p.inizio).replace(" ", " alle ")} · ${p.completata ? "percorso completato" : "percorso non completato — arrivata alla sala " + ultimaSala(p)}${p.completata ? " · baule aperto con " + (modo === "completo" ? "il titolo completo" : "la parola breve") : ""}</div>
+    </div>
+    <div class="st-kpi">
+      <div><b>${formatTempo(p.durata).replace(/ \d+ sec$/, "")}</b><span>durata</span></div>
+      <div><b>${superate} / 4</b><span>porte aperte</span></div>
+      <div><b>${d.indiziTot} / ${d.totaleIndizi}</b><span>indizi visti</span></div>
+      <div><b>${d.erroriTot}</b><span>tentativi sbagliati</span></div>
+      <div><b>${appunti.length}</b><span>messaggi</span></div>
+    </div>
+    <div class="st-sez">La linea del tempo</div>
+    ${stLineaDelTempo(p)}
+    <div class="st-sez">Stanza per stanza</div>
+    <table class="st-tab"><tr><th style="width:24%">Sala</th><th>Tempo</th><th>Tentativi sbagliati</th><th>Indizi visti</th></tr>${righe}</table>
+    <div class="st-sez">Osservazioni emerse</div>
+    ${obs.map(o => `<div class="st-card"><h4>${o[0]}</h4><p>${o[1]}</p></div>`).join("")}
+    <div class="st-sez">Il taccuino</div>
+    <p style="font-size:10.5px;margin:0 0 6px">${testoAiuti(d.aiuti)}</p>
+    ${appunti.length ? `<div style="${appunti.length > 8 ? "columns:2;column-gap:18px" : ""}">` + appunti.map(m => `<p class="st-msg" style="break-inside:avoid"><span>${m.quando ? min((m.quando - p.inizio) / 1000) + "′" : ""}</span>${escapeHtml(m.testo)}</p>`).join("") + "</div>" : '<p class="st-nota">Nessun appunto scritto dal gruppo.</p>'}
+    ${appunti.length ? '<p class="st-nota">Il numero indica il minuto di gioco in cui il messaggio è stato scritto.</p>' : ""}
+    <div class="st-piede">Un progetto di Dott. Magri Gregorio — Psicologo/Psicoterapeuta · © 2026 Tutti i diritti riservati</div>
+  </div>`;
+}
+
+function stSintesi(lista, titolo) {
+  const maxDur = Math.max(...lista.map(p => p.durata), 1);
+  const dati = lista.map(p => { prepara(p); return { p, d: datiPercorso() }; });
+  const maxErr = Math.max(...dati.map(x => x.d.erroriTot), 1);
+  return `<div class="st-pagina">
+    <div class="st-testata">
+      <div class="st-sopra">Il Castello di Roccabruna · resoconto per chi conduce</div>
+      <div class="st-titolo">${titolo}</div>
+      <div class="st-sotto">${lista.length} ${lista.length === 1 ? "gruppo" : "gruppi"} · ${lista.filter(p => p.completata).length} con il percorso completato</div>
+    </div>
+    <div class="st-sez">I gruppi a confronto</div>
+    <table class="st-tab"><tr><th>Partita</th><th>Inizio</th><th>Durata</th><th>Porte aperte</th><th>Tentativi sbagliati</th><th>Messaggi</th></tr>
+    ${dati.map(({ p, d }) => `<tr><td><b>n. ${p.numero}</b></td><td>${dataOra(p.inizio)}</td>
+      <td>${stBarra(p.durata, maxDur, "#7a4a24", formatTempo(p.durata).replace(/ \d+ sec$/, ""))}</td>
+      <td>${[1, 2, 3, 4].filter(n => (p.riga.serrature_sbloccate || []).includes("stanza" + n)).length} / 4</td>
+      <td>${stBarra(d.erroriTot, maxErr, "#b8553a", String(d.erroriTot))}</td>
+      <td>${(p.riga.messaggi || []).length}</td></tr>`).join("")}
+    </table>
+    <p class="st-nota">Nelle pagine seguenti, un resoconto per ciascun gruppo.</p>
+  </div>`;
+}
+
+function stampaPdf(lista, titolo) {
+  if (!lista.length) return;
+  const box = document.getElementById("stampa");
+  box.innerHTML = (lista.length > 1 ? stSintesi(lista, titolo) : "") + lista.map(stPagina).join("");
+  setTimeout(() => window.print(), 300);
+}
 
 if (sessionStorage.getItem("accessoConduttori") === IMPRONTA_CONDUTTORI) mostraElenco();
 </script>
